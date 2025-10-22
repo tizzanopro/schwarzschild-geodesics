@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Géodésiques de Schwarzschild - Simulation Interactive</title>
+
+    <!-- React et Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        .slider-container input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #4a5568;
+            outline: none;
+            border-radius: 3px;
+        }
+
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #4299e1;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+
+        .slider-container input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: #4299e1;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Icônes SVG
+        const PlayIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+        );
+
+        const RotateCcwIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+        );
+
+        const TrashIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+        );
+
+        const SchwarzschildGeodesic = () => {
+            const canvasRef = useRef(null);
+            const [isRunning, setIsRunning] = useState(false);
+            const [energy, setEnergy] = useState(0.98);
+            const [angularMomentum, setAngularMomentum] = useState(3.9);
+            const [r0, setR0] = useState(8);
+            const [maxSteps, setMaxSteps] = useState(3000);
+            const [trajectories, setTrajectories] = useState([]);
+            const [showGrid, setShowGrid] = useState(true);
+            const [showLabels, setShowLabels] = useState(true);
+            const [animationSpeed, setAnimationSpeed] = useState(1);
+
+            // Constantes physiques
+            const M = 1;
+            const rs = 2 * M;  // Rayon de Schwarzschild
+            const r_photon = 3 * M;  // Sphère de photons
+            const r_isco = 6 * M;  // ISCO (Innermost Stable Circular Orbit)
+
+            // Équation de Binet: d²u/dφ² + u = M/L² + 3Mu²
+            // où u = 1/r
+            const d2u_dphi2 = (u, L) => {
+                return M / (L * L) + 3 * M * u * u - u;
+            };
+
+            // Calcule (du/dφ)² à partir de l'énergie
+            const duDphiSquared = (u, E, L) => {
+                const r = 1 / u;
+                const term = E * E - (1 - rs / r) * (1 + L * L * u * u);
+                if (term < 0) return null;
+                return (term / (L * L)) * (1 / (r * r * r * r));
+            };
+
+            // Calcule une trajectoire avec RK4 en utilisant u = 1/r
+            const calculateTrajectory = (E, L, r_init, steps) => {
+                const points = [];
+                let u = 1 / r_init;
+                let phi = 0;
+                const dphi = 0.01;
+
+                // Calcule du/dφ initial
+                const du2_init = duDphiSquared(u, E, L);
+                if (du2_init === null || du2_init < 0) {
+                    console.log("Conditions initiales invalides");
+                    return points;
+                }
+
+                // On commence en s'approchant (r diminue, donc u augmente)
+                let v = Math.sqrt(du2_init);
+
+                for (let i = 0; i < steps; i++) {
+                    const r = 1 / u;
+
+                    if (r < rs * 1.05 || r > 50 || isNaN(r) || isNaN(v)) break;
+
+                    points.push({ r, phi });
+
+                    // Runge-Kutta 4 pour {u, v} où v = du/dφ
+                    const k1_u = v;
+                    const k1_v = d2u_dphi2(u, L);
+
+                    const k2_u = v + 0.5 * dphi * k1_v;
+                    const k2_v = d2u_dphi2(u + 0.5 * dphi * k1_u, L);
+
+                    const k3_u = v + 0.5 * dphi * k2_v;
+                    const k3_v = d2u_dphi2(u + 0.5 * dphi * k2_u, L);
+
+                    const k4_u = v + dphi * k3_v;
+                    const k4_v = d2u_dphi2(u + dphi * k3_u, L);
+
+                    // Mise à jour
+                    u = u + (dphi / 6) * (k1_u + 2 * k2_u + 2 * k3_u + k4_u);
+                    v = v + (dphi / 6) * (k1_v + 2 * k2_v + 2 * k3_v + k4_v);
+                    phi = phi + dphi;
+                }
+
+                console.log(`Trajectoire calculée: ${points.length} points`);
+                return points;
+            };
+
+            // Convertit coordonnées polaires en cartésiennes
+            const polarToCartesian = (r, phi, centerX, centerY, scale) => {
+                return {
+                    x: centerX + r * scale * Math.cos(phi),
+                    y: centerY + r * scale * Math.sin(phi)
+                };
+            };
+
+            // Dessine la visualisation
+            const draw = () => {
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+
+                const ctx = canvas.getContext('2d');
+                const width = canvas.width;
+                const height = canvas.height;
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const scale = 12;
+
+                // Efface le canvas
+                ctx.fillStyle = '#0a0a0a';
+                ctx.fillRect(0, 0, width, height);
+
+                // Dessine les cercles de référence (grille)
+                if (showGrid) {
+                    ctx.strokeStyle = '#222';
+                    ctx.lineWidth = 1;
+                    for (let r = 2; r <= 40; r += 2) {
+                        ctx.beginPath();
+                        ctx.arc(centerX, centerY, r * scale, 0, 2 * Math.PI);
+                        ctx.stroke();
+                    }
+                }
+
+                // Dessine le trou noir (horizon des événements)
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, rs * scale, 0, 2 * Math.PI);
+                ctx.fill();
+
+                ctx.strokeStyle = '#ff6b35';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, rs * scale, 0, 2 * Math.PI);
+                ctx.stroke();
+
+                // ISCO (Innermost Stable Circular Orbit)
+                ctx.strokeStyle = '#4a90e2';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r_isco * scale, 0, 2 * Math.PI);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Photon sphere (sphère de photons)
+                ctx.strokeStyle = '#ffaa00';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r_photon * scale, 0, 2 * Math.PI);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Dessine les trajectoires
+                trajectories.forEach((traj, idx) => {
+                    if (traj.points.length < 2) return;
+
+                    const gradient = ctx.createLinearGradient(0, 0, width, height);
+                    const colors = ['#00d4ff', '#00ff88', '#ffdd00', '#ff00ff', '#ff4444'];
+                    gradient.addColorStop(0, colors[idx % colors.length]);
+                    gradient.addColorStop(1, colors[(idx + 1) % colors.length]);
+
+                    ctx.strokeStyle = gradient;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+
+                    const firstPoint = polarToCartesian(traj.points[0].r, traj.points[0].phi, centerX, centerY, scale);
+                    ctx.moveTo(firstPoint.x, firstPoint.y);
+
+                    for (let i = 1; i < traj.points.length; i++) {
+                        const point = polarToCartesian(traj.points[i].r, traj.points[i].phi, centerX, centerY, scale);
+                        ctx.lineTo(point.x, point.y);
+                    }
+                    ctx.stroke();
+
+                    // Point de départ
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(firstPoint.x, firstPoint.y, 5, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    // Point final
+                    if (traj.points.length > 1) {
+                        const lastPoint = polarToCartesian(
+                            traj.points[traj.points.length - 1].r,
+                            traj.points[traj.points.length - 1].phi,
+                            centerX, centerY, scale
+                        );
+                        ctx.fillStyle = colors[idx % colors.length];
+                        ctx.beginPath();
+                        ctx.arc(lastPoint.x, lastPoint.y, 4, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                });
+
+                // Légende
+                if (showLabels) {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '14px monospace';
+                    ctx.fillText(`Horizon (rs = ${rs.toFixed(1)}M)`, 10, 20);
+                    ctx.fillStyle = '#4a90e2';
+                    ctx.fillText(`ISCO (r = ${r_isco}M)`, 10, 40);
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.fillText(`Sphère de photons (r = ${r_photon}M)`, 10, 60);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(`E = ${energy.toFixed(3)}`, 10, 85);
+                    ctx.fillText(`L = ${angularMomentum.toFixed(2)}M`, 10, 105);
+                    ctx.fillText(`Trajectoires: ${trajectories.length}`, 10, 125);
+                    ctx.fillText(`Points totaux: ${trajectories.reduce((sum, t) => sum + t.points.length, 0)}`, 10, 145);
+                }
+            };
+
+            const reset = () => {
+                setTrajectories([]);
+                setIsRunning(false);
+            };
+
+            const removeLastTrajectory = () => {
+                setTrajectories(prev => prev.slice(0, -1));
+            };
+
+            const addTrajectory = () => {
+                const points = calculateTrajectory(energy, angularMomentum, r0, maxSteps);
+                if (points.length > 0) {
+                    setTrajectories(prev => [...prev, { points, E: energy, L: angularMomentum, r0 }]);
+                } else {
+                    alert("Impossible de calculer cette trajectoire. Essayez d'augmenter E ou L.");
+                }
+            };
+
+            const loadPreset = (preset) => {
+                reset();
+                switch(preset) {
+                    case 'elliptic':
+                        setEnergy(0.98);
+                        setAngularMomentum(3.9);
+                        setR0(8);
+                        setMaxSteps(3000);
+                        break;
+                    case 'circular':
+                        setEnergy(0.94);
+                        setAngularMomentum(4.5);
+                        setR0(10);
+                        setMaxSteps(2000);
+                        break;
+                    case 'precession':
+                        setEnergy(0.96);
+                        setAngularMomentum(4.2);
+                        setR0(9);
+                        setMaxSteps(5000);
+                        break;
+                    case 'hyperbolic':
+                        setEnergy(1.05);
+                        setAngularMomentum(4.5);
+                        setR0(12);
+                        setMaxSteps(2000);
+                        break;
+                    case 'spiral':
+                        setEnergy(0.90);
+                        setAngularMomentum(3.5);
+                        setR0(8);
+                        setMaxSteps(1500);
+                        break;
+                }
+            };
+
+            useEffect(() => {
+                draw();
+            }, [trajectories, energy, angularMomentum, r0, maxSteps, showGrid, showLabels]);
+
+            useEffect(() => {
+                if (isRunning) {
+                    addTrajectory();
+                    setIsRunning(false);
+                }
+            }, [isRunning]);
+
+            return (
+                <div className="w-full min-h-screen bg-gray-900 flex flex-col items-center justify-start p-4 py-8">
+                    <div className="bg-gray-800 rounded-lg shadow-2xl p-6 max-w-5xl w-full mb-8">
+                        <h1 className="text-4xl font-bold text-white mb-2 text-center">
+                            Géodésiques dans la métrique de Schwarzschild
+                        </h1>
+                        <p className="text-gray-400 text-center mb-6">
+                            Simulation interactive des trajectoires autour d'un trou noir
+                        </p>
+
+                        <div className="flex flex-col lg:flex-row gap-6">
+                            {/* Canvas */}
+                            <div className="flex-1">
+                                <canvas
+                                    ref={canvasRef}
+                                    width={600}
+                                    height={600}
+                                    className="border-2 border-gray-700 rounded-lg mx-auto bg-black"
+                                />
+
+                                {/* Options d'affichage */}
+                                <div className="mt-4 flex gap-4 justify-center">
+                                    <label className="flex items-center gap-2 text-white cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={showGrid}
+                                            onChange={(e) => setShowGrid(e.target.checked)}
+                                            className="w-4 h-4"
+                                        />
+                                        <span className="text-sm">Grille</span>
+                                    </label>
+                                    <label className="flex items-center gap-2 text-white cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={showLabels}
+                                            onChange={(e) => setShowLabels(e.target.checked)}
+                                            className="w-4 h-4"
+                                        />
+                                        <span className="text-sm">Légendes</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            {/* Contrôles */}
+                            <div className="flex-1 space-y-4">
+                                {/* Paramètres */}
+                                <div className="slider-container">
+                                    <label className="text-white text-sm mb-2 block font-semibold">
+                                        Énergie E: {energy.toFixed(3)}
+                                    </label>
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="range"
+                                            min="0.85"
+                                            max="1.15"
+                                            step="0.001"
+                                            value={energy}
+                                            onChange={(e) => setEnergy(parseFloat(e.target.value))}
+                                            className="flex-1"
+                                        />
+                                        <input
+                                            type="number"
+                                            min="0.85"
+                                            max="1.15"
+                                            step="0.001"
+                                            value={energy}
+                                            onChange={(e) => setEnergy(parseFloat(e.target.value) || 0.85)}
+                                            className="w-24 px-2 py-1 bg-gray-700 text-white rounded border border-gray-600 text-sm"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">E &lt; 1: lié, E = 1: parabolique, E &gt; 1: hyperbolique</p>
+                                </div>
+
+                                <div className="slider-container">
+                                    <label className="text-white text-sm mb-2 block font-semibold">
+                                        Moment angulaire L: {angularMomentum.toFixed(2)}M
+                                    </label>
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="range"
+                                            min="2.5"
+                                            max="6"
+                                            step="0.05"
+                                            value={angularMomentum}
+                                            onChange={(e) => setAngularMomentum(parseFloat(e.target.value))}
+                                            className="flex-1"
+                                        />
+                                        <input
+                                            type="number"
+                                            min="2.5"
+                                            max="6"
+                                            step="0.05"
+                                            value={angularMomentum}
+                                            onChange={(e) => setAngularMomentum(parseFloat(e.target.value) || 2.5)}
+                                            className="w-24 px-2 py-1 bg-gray-700 text-white rounded border border-gray-600 text-sm"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">L détermine la forme de l'orbite</p>
+                                </div>
+
+                                <div className="slider-container">
+                                    <label className="text-white text-sm mb-2 block font-semibold">
+                                        Position initiale r₀: {r0.toFixed(1)}M
+                                    </label>
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="range"
+                                            min="3"
+                                            max="20"
+                                            step="0.5"
+                                            value={r0}
+                                            onChange={(e) => setR0(parseFloat(e.target.value))}
+                                            className="flex-1"
+                                        />
+                                        <input
+                                            type="number"
+                                            min="3"
+                                            max="20"
+                                            step="0.5"
+                                            value={r0}
+                                            onChange={(e) => setR0(parseFloat(e.target.value) || 3)}
+                                            className="w-24 px-2 py-1 bg-gray-700 text-white rounded border border-gray-600 text-sm"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">Distance de départ (M = masse du trou noir)</p>
+                                </div>
+
+                                <div className="slider-container">
+                                    <label className="text-white text-sm mb-2 block font-semibold">
+                                        Nombre de pas: {maxSteps}
+                                    </label>
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="range"
+                                            min="500"
+                                            max="20000"
+                                            step="100"
+                                            value={maxSteps}
+                                            onChange={(e) => setMaxSteps(parseInt(e.target.value))}
+                                            className="flex-1"
+                                        />
+                                        <input
+                                            type="number"
+                                            min="500"
+                                            max="20000"
+                                            step="100"
+                                            value={maxSteps}
+                                            onChange={(e) => setMaxSteps(parseInt(e.target.value) || 500)}
+                                            className="w-24 px-2 py-1 bg-gray-700 text-white rounded border border-gray-600 text-sm"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">Plus de pas = trajectoire plus longue</p>
+                                </div>
+
+                                {/* Boutons d'action */}
+                                <div className="flex gap-3 pt-4">
+                                    <button
+                                        onClick={() => setIsRunning(true)}
+                                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition font-semibold"
+                                    >
+                                        <PlayIcon />
+                                        Tracer
+                                    </button>
+
+                                    <button
+                                        onClick={removeLastTrajectory}
+                                        disabled={trajectories.length === 0}
+                                        className="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <TrashIcon />
+                                    </button>
+
+                                    <button
+                                        onClick={reset}
+                                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition"
+                                    >
+                                        <RotateCcwIcon />
+                                    </button>
+                                </div>
+
+                                {/* Configurations prédéfinies */}
+                                <div className="mt-6 bg-gray-700 p-4 rounded-lg">
+                                    <h3 className="text-white font-semibold mb-3 text-sm">Configurations prédéfinies:</h3>
+                                    <div className="space-y-2">
+                                        <button
+                                            onClick={() => loadPreset('elliptic')}
+                                            className="w-full bg-gray-600 hover:bg-gray-500 text-white px-3 py-2 rounded text-sm transition text-left"
+                                        >
+                                            <strong>Orbite elliptique stable</strong>
+                                            <div className="text-xs text-gray-300 mt-1">E=0.98, L=3.9, r₀=8M</div>
+                                        </button>
+                                        <button
+                                            onClick={() => loadPreset('circular')}
+                                            className="w-full bg-gray-600 hover:bg-gray-500 text-white px-3 py-2 rounded text-sm transition text-left"
+                                        >
+                                            <strong>Orbite circulaire</strong>
+                                            <div className="text-xs text-gray-300 mt-1">E=0.94, L=4.5, r₀=10M</div>
+                                        </button>
+                                        <button
+                                            onClick={() => loadPreset('precession')}
+                                            className="w-full bg-gray-600 hover:bg-gray-500 text-white px-3 py-2 rounded text-sm transition text-left"
+                                        >
+                                            <strong>Précession (Mercure)</strong>
+                                            <div className="text-xs text-gray-300 mt-1">E=0.96, L=4.2, r₀=9M</div>
+                                        </button>
+                                        <button
+                                            onClick={() => loadPreset('hyperbolic')}
+                                            className="w-full bg-gray-600 hover:bg-gray-500 text-white px-3 py-2 rounded text-sm transition text-left"
+                                        >
+                                            <strong>Passage hyperbolique</strong>
+                                            <div className="text-xs text-gray-300 mt-1">E=1.05, L=4.5, r₀=12M</div>
+                                        </button>
+                                        <button
+                                            onClick={() => loadPreset('spiral')}
+                                            className="w-full bg-gray-600 hover:bg-gray-500 text-white px-3 py-2 rounded text-sm transition text-left"
+                                        >
+                                            <strong>Spirale entrante</strong>
+                                            <div className="text-xs text-gray-300 mt-1">E=0.90, L=3.5, r₀=8M</div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Informations physiques */}
+                                <div className="mt-4 bg-gray-700 p-4 rounded-lg">
+                                    <h3 className="text-white font-semibold mb-2 text-sm">Informations:</h3>
+                                    <ul className="text-xs text-gray-300 space-y-1">
+                                        <li><span className="text-orange-400">●</span> Horizon: r = 2M (rayon de Schwarzschild)</li>
+                                        <li><span className="text-yellow-400">●</span> Sphère de photons: r = 3M</li>
+                                        <li><span className="text-blue-400">●</span> ISCO: r = 6M (orbite circulaire stable la plus proche)</li>
+                                        <li className="mt-2 pt-2 border-t border-gray-600">
+                                            <strong>Équation utilisée:</strong><br/>
+                                            d²u/dφ² + u = M/L² + 3Mu²<br/>
+                                            (Équation de Binet)
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Footer */}
+                    <div className="text-gray-500 text-sm text-center">
+                        <p>Simulation basée sur la relativité générale d'Einstein</p>
+                        <p className="mt-1">Intégration numérique: méthode Runge-Kutta 4 (RK4)</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // Rendu de l'application
+        ReactDOM.render(<SchwarzschildGeodesic />, document.getElementById('root'));
+    </script>
+</body>
+</html>
