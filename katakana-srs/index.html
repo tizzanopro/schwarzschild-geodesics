@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katakana SRS Marc</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500&display=swap">
+<style>
+:root {
+  --ground: #eef2f8;
+  --card: #ffffff;
+  --card-edge: #d9e1ee;
+  --panel: #e7effc;
+  --ink: #12213f;
+  --ink-soft: #55657f;
+  --accent: #1c3d8f;
+  --accent-ink: #ffffff;
+  --key: #f5f8fd;
+  --key-edge: #cfd9e8;
+  --ok: #1e7a4b;
+  --ok-bg: #d9f2e3;
+  --ko: #b23a30;
+  --ko-bg: #fadcd8;
+  --lvl-new: #d5dceb;
+  --lvl-learn: #f4c46b;
+  --lvl-review: #7fb0f0;
+  --lvl-master: #4cbf83;
+  --shadow: 0 1px 2px rgba(18, 33, 63, .06), 0 6px 18px rgba(18, 33, 63, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0e1526;
+    --card: #17203a;
+    --card-edge: #26324f;
+    --panel: #1c2946;
+    --ink: #e8edf8;
+    --ink-soft: #9aa8c4;
+    --accent: #8fb0ff;
+    --accent-ink: #0e1526;
+    --key: #1d2740;
+    --key-edge: #33405f;
+    --ok: #6fd3a0;
+    --ok-bg: #163b2b;
+    --ko: #ff9a8f;
+    --ko-bg: #4a1f1c;
+    --lvl-new: #33405f;
+    --lvl-learn: #b98a2e;
+    --lvl-review: #3f7bd6;
+    --lvl-master: #2f9a63;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0e1526;
+  --card: #17203a;
+  --card-edge: #26324f;
+  --panel: #1c2946;
+  --ink: #e8edf8;
+  --ink-soft: #9aa8c4;
+  --accent: #8fb0ff;
+  --accent-ink: #0e1526;
+  --key: #1d2740;
+  --key-edge: #33405f;
+  --ok: #6fd3a0;
+  --ok-bg: #163b2b;
+  --ko: #ff9a8f;
+  --ko-bg: #4a1f1c;
+  --lvl-new: #33405f;
+  --lvl-learn: #b98a2e;
+  --lvl-review: #3f7bd6;
+  --lvl-master: #2f9a63;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: "Manrope", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  min-height: 100vh;
+}
+.kana { font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 14px 12px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 18px;
+  padding: 18px 18px 20px;
+  box-shadow: var(--shadow);
+}
+
+/* En-tête */
+.head { display: flex; flex-direction: column; gap: 12px; }
+.head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.head h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.head h1 small { font-weight: 600; color: var(--ink-soft); font-size: 13px; margin-left: 6px; }
+.sync { font-size: 12px; color: var(--ink-soft); font-weight: 600; white-space: nowrap; }
+.sync::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--lvl-new); margin-right: 6px; vertical-align: 1px; }
+.sync.on::before { background: var(--lvl-master); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--card-edge);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chip b { color: var(--ink); font-weight: 800; }
+.bar { height: 8px; border-radius: 99px; background: var(--lvl-new); overflow: hidden; display: flex; }
+.bar span { display: block; height: 100%; }
+.bar .m { background: var(--lvl-master); }
+.bar .r { background: var(--lvl-review); }
+.bar .l { background: var(--lvl-learn); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* Carte question */
+.question { text-align: center; padding-top: 26px; }
+.eyebrow {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: .85;
+}
+.prompt {
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--accent);
+  margin: 14px 0 12px;
+  letter-spacing: -.02em;
+}
+.prompt.kana { font-size: 72px; font-weight: 500; }
+.subtitle { color: var(--ink-soft); font-size: 17px; font-weight: 600; margin-bottom: 22px; }
+
+.feedback {
+  text-align: left;
+  background: var(--panel);
+  border-left: 5px solid var(--accent);
+  border-radius: 14px;
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feedback h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.25; }
+.feedback .pair { display: flex; align-items: baseline; gap: 12px; font-size: 22px; }
+.feedback .pair .kana { font-size: 40px; line-height: 1.1; }
+.feedback .pair .arrow { color: var(--ink-soft); }
+.feedback p { margin: 0; font-size: 17px; }
+.feedback p b { font-weight: 800; }
+.feedback .next { font-weight: 800; }
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 24px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.btn.secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+.btn:focus-visible, .key:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn.danger { background: transparent; color: var(--ko); border: 1.5px solid var(--ko); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Repos */
+.rest { text-align: center; padding: 30px 18px; }
+.rest h2 { margin: 0 0 8px; font-size: 22px; font-weight: 800; }
+.rest p { margin: 0 0 18px; color: var(--ink-soft); font-size: 16px; }
+.rest .actions { justify-content: center; }
+
+/* Clavier */
+.keyboard h3 { margin: 0 0 4px; font-size: 20px; font-weight: 800; }
+.keyboard .hint { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; font-weight: 600; }
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+.key {
+  appearance: none;
+  border: 1px solid var(--key-edge);
+  background: var(--key);
+  color: var(--ink);
+  border-radius: 12px;
+  font-size: 28px;
+  line-height: 1;
+  padding: 12px 0 11px;
+  cursor: pointer;
+  transition: transform .08s ease, background .12s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.key:active { transform: scale(.95); }
+.key.romaji { font-family: "Manrope", system-ui, sans-serif; font-size: 18px; font-weight: 800; padding: 16px 0 15px; }
+.key.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.key.ko { background: var(--ko-bg); border-color: var(--ko); color: var(--ko); }
+.key:disabled { cursor: default; opacity: .75; }
+.key.ok:disabled, .key.ko:disabled { opacity: 1; }
+
+/* Progression */
+.progress h3 { margin: 0 0 4px; font-size: 20px; font-weight: 800; }
+.progress .hint { margin: 0 0 14px; color: var(--ink-soft); font-size: 15px; font-weight: 600; }
+.grid46 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 6px;
+}
+.cell {
+  border-radius: 10px;
+  padding: 7px 0 5px;
+  text-align: center;
+  background: var(--lvl-new);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+}
+.cell small { display: block; font-family: "Manrope", system-ui, sans-serif; font-size: 10px; font-weight: 700; margin-top: 3px; color: var(--ink); opacity: .8; }
+.cell.learn { background: var(--lvl-learn); }
+.cell.review { background: var(--lvl-review); }
+.cell.master { background: var(--lvl-master); }
+.cell.due { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.settings { display: flex; flex-direction: column; gap: 14px; }
+.settings h3 { margin: 0; font-size: 20px; font-weight: 800; }
+.settings label { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-weight: 700; font-size: 15px; }
+.settings select { width: 100%; max-width: 360px; }
+.settings select, .settings textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--key);
+  border: 1px solid var(--key-edge);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.settings textarea { width: 100%; min-height: 110px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.settings .note { font-size: 13px; color: var(--ink-soft); margin: 0; }
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  background: var(--ink); color: var(--card);
+  padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 14px;
+  box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .key, .toast { transition: none; } }
+@media (max-width: 380px) { .prompt { font-size: 54px; } .key { font-size: 24px; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <section class="card head">
+    <div class="head-row">
+      <h1>Katakana SRS <small>46 katakana de base</small></h1>
+      <div class="sync" id="sync">sauvegarde locale</div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="bar" id="bar"><span class="m"></span><span class="r"></span><span class="l"></span></div>
+    <div class="legend">
+      <span><i style="background:var(--lvl-master)"></i>Maîtrisé (≥ 7 j)</span>
+      <span><i style="background:var(--lvl-review)"></i>En révision</span>
+      <span><i style="background:var(--lvl-learn)"></i>En apprentissage</span>
+      <span><i style="background:var(--lvl-new)"></i>Pas encore vu</span>
+    </div>
+  </section>
+
+  <section class="card question" id="question"></section>
+
+  <section class="card keyboard" id="keyboard">
+    <h3 id="kb-title">Clavier katakana · touches mélangées</h3>
+    <p class="hint">Une touche = une réponse</p>
+    <div class="keys" id="keys"></div>
+  </section>
+
+  <section class="card progress">
+    <h3>Progression</h3>
+    <p class="hint">Dans l'ordre du gojūon · contour bleu = à réviser maintenant</p>
+    <div class="grid46" id="grid46"></div>
+  </section>
+
+  <section class="card settings">
+    <h3>Réglages</h3>
+    <label>Sens de la question
+      <select id="opt-dir">
+        <option value="r2k">Romaji → touche le katakana</option>
+        <option value="k2r">Katakana → touche le romaji</option>
+      </select>
+    </label>
+    <label>Nouveaux katakana par jour
+      <select id="opt-new">
+        <option value="3">3</option>
+        <option value="5">5</option>
+        <option value="8">8</option>
+        <option value="10">10</option>
+        <option value="46">Sans limite</option>
+      </select>
+    </label>
+    <div class="actions">
+      <button class="btn secondary" id="btn-export" type="button">Exporter la progression</button>
+      <button class="btn secondary" id="btn-import" type="button">Importer</button>
+      <button class="btn danger" id="btn-reset" type="button">Tout remettre à zéro</button>
+    </div>
+    <textarea id="io" hidden placeholder="Collez ici une sauvegarde exportée, puis appuyez sur Importer."></textarea>
+    <p class="note">La progression est enregistrée sur cet appareil. Quand la synchronisation est active (point vert en haut), elle est aussi partagée entre vos appareils.</p>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Données : 46 katakana, mnémo, mot du quotidien, mot numérique ---------- */
+  var KANA = [
+    ["ア","a","Un A majuscule qui s'écroule : la barre glisse et la jambe part en biais.","アイス – glace","アプリ – application"],
+    ["イ","i","Deux traits : un grand qui descend et un pied. Un i qui penche.","イチゴ – fraise","インターネット – internet"],
+    ["ウ","u","Un toit avec une petite cheminée dessus.","ウイスキー – whisky","ウェブ – web"],
+    ["エ","e","Une poutre en I : deux barres horizontales reliées par un pilier.","エレベーター – ascenseur","エラー – erreur"],
+    ["オ","o","Une croix dont la jambe s'échappe en bas à gauche.","オレンジ – orange","オンライン – en ligne"],
+    ["カ","ka","Le hiragana か sans son petit trait : des angles à la place des courbes.","カメラ – appareil photo","カーソル – curseur"],
+    ["キ","ki","Une clé (key) : une tige barrée deux fois.","キス – bisou","キーボード – clavier"],
+    ["ク","ku","Un bec d'oiseau tourné vers la gauche ; deux traits seulement.","クリーム – crème","クリック – clic"],
+    ["ケ","ke","Un porte-manteau : barre, crochet, jambe.","ケーキ – gâteau","ケーブル – câble"],
+    ["コ","ko","Un coin de boîte ouvert à gauche : deux angles droits.","コーヒー – café","コンピューター – ordinateur"],
+    ["サ","sa","Une double croix à laquelle il manque un pied.","サラダ – salade","サーバー – serveur"],
+    ["シ","shi","Deux gouttes puis un trait qui remonte vers le ciel (shI → cIel).","シャワー – douche","システム – système"],
+    ["ス","su","Un chapeau chinois posé sur une jambe qui part à droite.","スーパー – supermarché","スマホ – smartphone"],
+    ["セ","se","Un crochet qui accroche une barre : un « t » couché.","セーター – pull","セキュリティ – sécurité"],
+    ["ソ","so","Une seule goutte puis un trait qui tombe vers le sol (sO → sOl).","ソース – sauce","ソフト – logiciel"],
+    ["タ","ta","ク avec un petit trait à l'intérieur : le bec a mangé.","タクシー – taxi","タブレット – tablette"],
+    ["チ","chi","Un petit « t » posé sur une virgule ; la voix prime sur la forme.","チーズ – fromage","チャット – chat (messagerie)"],
+    ["ツ","tsu","Deux gouttes puis un trait qui descend vers le sol (tsU → sol).","ツアー – excursion","ツール – outil"],
+    ["テ","te","Une table : un plateau, une barre et un pied courbé.","テレビ – télévision","テキスト – texte"],
+    ["ト","to","Un totem : une tige verticale avec un petit trait qui pend.","トマト – tomate","トップ – accueil (haut de page)"],
+    ["ナ","na","Une croix dont la jambe se courbe vers la gauche.","ナイフ – couteau","ナビ – navigation GPS"],
+    ["ニ","ni","Deux barres horizontales, comme le chiffre 2 (ni).","ニュース – informations","ニックネーム – pseudo"],
+    ["ヌ","nu","Une baguette avec une nouille qui pend et se recourbe.","ヌードル – nouilles","ヌル – null (valeur vide)"],
+    ["ネ","ne","Un toit, une tige et une petite jambe : un nez de profil.","ネクタイ – cravate","ネットワーク – réseau"],
+    ["ノ","no","Un seul trait diagonal : un « non » d'un coup de crayon.","ノート – cahier","ノートパソコン – ordinateur portable"],
+    ["ハ","ha","Deux traits qui s'écartent : un rire « ha ! » à pleine bouche.","ハンバーガー – hamburger","ハード – matériel (hardware)"],
+    ["ヒ","hi","Un talon haut (high heel) de profil : jambe, pied, bride.","コーヒー – café","ヒント – indice"],
+    ["フ","fu","Un toit sans poteau : le F de France couché.","フランス – France","ファイル – fichier"],
+    ["ヘ","he","Une montagne pointue vue de loin ; identique au hiragana へ.","ヘリコプター – hélicoptère","ヘルプ – aide"],
+    ["ホ","ho","Une croix avec une goutte de chaque côté : un homme (ho) qui écarte les bras.","ホテル – hôtel","ホームページ – page d'accueil"],
+    ["マ","ma","Un 7 avec une virgule en dessous : un marteau.","マヨネーズ – mayonnaise","マウス – souris"],
+    ["ミ","mi","Trois petits traits obliques : mi, comme trois notes.","ミルク – lait","ミュート – muet (mute)"],
+    ["ム","mu","Un triangle ouvert : une vache (mu) vue de face.","ムース – mousse","ゲーム – jeu vidéo"],
+    ["メ","me","Deux traits croisés : un ノ barré.","メニュー – menu","メール – e-mail"],
+    ["モ","mo","Comme le hiragana も mais anguleux : deux barres et un crochet.","モデル – modèle","モニター – écran"],
+    ["ヤ","ya","Un crochet qui pend d'une barre inclinée, comme や sans sa boucle.","ヤマハ – Yamaha","ヤフー – Yahoo"],
+    ["ユ","yu","Une barre horizontale qui dépasse sous un crochet : un U couché.","ユーモア – humour","ユーザー – utilisateur"],
+    ["ヨ","yo","Un E à l'envers : trois barres, ouvert à gauche.","ヨーグルト – yaourt","ヨーロッパ – Europe"],
+    ["ラ","ra","Un petit trait au-dessus d'un ク : une rampe.","ラーメン – ramen","ライン – LINE (messagerie)"],
+    ["リ","ri","Deux rives verticales : la droite est plus longue.","クリーム – crème","アプリ – application"],
+    ["ル","ru","Deux jambes : la droite fait un crochet, comme une roue qui roule.","ルール – règle","インストール – installation"],
+    ["レ","re","Un crochet qui remonte : une seule ligne qui plie.","レモン – citron","レベル – niveau"],
+    ["ロ","ro","Un carré : une bouche ouverte qui dit « ro ».","ロボット – robot","ログイン – connexion"],
+    ["ワ","wa","Un toit avec un poteau à gauche.","ワイン – vin","パスワード – mot de passe"],
+    ["ヲ","wo","Un ワ barré : la particule fantôme, rarissime en katakana.","ヲタク – otaku (graphie argotique)","— presque jamais utilisé"],
+    ["ン","n","Une seule goutte puis un trait qui remonte vers le ciel.","パン – pain","オンライン – en ligne"]
+  ];
+  var BY_KANA = {};
+  KANA.forEach(function (k) { BY_KANA[k[0]] = { kana: k[0], romaji: k[1], mnemo: k[2], daily: k[3], digital: k[4] }; });
+
+  /* ---------- SRS ---------- */
+  var MIN = 60000;
+  var STEPS = [10 * MIN, 60 * MIN, 24 * 60 * MIN, 3 * 24 * 60 * MIN, 7 * 24 * 60 * MIN, 14 * 24 * 60 * MIN, 30 * 24 * 60 * MIN];
+  var STEP_LABEL = ["10 minutes", "1 heure", "1 jour", "3 jours", "7 jours", "14 jours", "30 jours"];
+  var STORAGE_KEY = "katakana-srs-marc-v1";
+
+  function emptyState() {
+    return { version: 1, cards: {}, newDay: "", newToday: 0, dir: "r2k", newPerDay: 5, updatedAt: 0, totalOk: 0, totalKo: 0 };
+  }
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { var s = JSON.parse(raw); if (s && s.cards) return Object.assign(emptyState(), s); }
+    } catch (e) {}
+    return emptyState();
+  }
+  function saveLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  var state = loadLocal();
+  var session = { ok: 0, ko: 0 };
+  var current = null;      // { kana, kind }
+  var answered = false;
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function levelOf(card) {
+    if (!card) return "new";
+    if (card.step >= 4) return "master";
+    if (card.step >= 2) return "review";
+    return "learn";
+  }
+  function dueCards(now) {
+    return KANA.filter(function (k) { var c = state.cards[k[0]]; return c && c.due <= now; })
+      .sort(function (a, b) { return state.cards[a[0]].due - state.cards[b[0]].due; });
+  }
+  function unseen() { return KANA.filter(function (k) { return !state.cards[k[0]]; }); }
+  function newAllowance() {
+    if (state.newDay !== today()) { state.newDay = today(); state.newToday = 0; }
+    return Math.max(0, state.newPerDay - state.newToday);
+  }
+  function nextDue() {
+    var best = null;
+    KANA.forEach(function (k) { var c = state.cards[k[0]]; if (c && (best === null || c.due < best)) best = c.due; });
+    return best;
+  }
+
+  function pickNext(forceAhead) {
+    var now = Date.now();
+    var due = dueCards(now);
+    if (due.length) return { kana: due[0][0], kind: "Révision SRS" };
+    var fresh = unseen();
+    if (fresh.length && newAllowance() > 0) return { kana: fresh[0][0], kind: "Nouveau katakana" };
+    if (forceAhead) {
+      var soon = KANA.filter(function (k) { return state.cards[k[0]]; })
+        .sort(function (a, b) { return state.cards[a[0]].due - state.cards[b[0]].due; });
+      if (soon.length) return { kana: soon[0][0], kind: "Révision anticipée" };
+      if (fresh.length) return { kana: fresh[0][0], kind: "Nouveau katakana" };
+    }
+    return null;
+  }
+
+  function answer(kana, chosen) {
+    var ok = chosen === kana;
+    var card = state.cards[kana];
+    var isNew = !card;
+    if (isNew) { card = { step: 0, due: 0, ok: 0, ko: 0, seen: 0 }; state.cards[kana] = card; newAllowance(); state.newToday += 1; }
+    card.seen += 1;
+    if (ok) { card.step = Math.min(card.step + 1, STEPS.length - 1); card.ok += 1; state.totalOk += 1; session.ok += 1; }
+    else { card.step = 0; card.ko += 1; state.totalKo += 1; session.ko += 1; }
+    // Un nouveau katakana réussi du premier coup part directement à 1 heure.
+    var idx = ok ? card.step : 0;
+    card.due = Date.now() + STEPS[idx];
+    card.last = Date.now();
+    state.updatedAt = Date.now();
+    saveLocal();
+    pushRemote();
+    return { ok: ok, label: STEP_LABEL[idx] };
+  }
+
+  /* ---------- Rendu ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear() +
+      " à " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function fmtDelay(ms) {
+    if (ms < MIN) return "moins d'une minute";
+    var m = Math.round(ms / MIN);
+    if (m < 60) return m + " min";
+    var h = Math.round(m / 60);
+    if (h < 36) return h + " h";
+    var d = Math.round(h / 24);
+    return d + " jour" + (d > 1 ? "s" : "");
+  }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  function renderHead() {
+    var now = Date.now();
+    var counts = { new: 0, learn: 0, review: 0, master: 0 };
+    KANA.forEach(function (k) { counts[levelOf(state.cards[k[0]])] += 1; });
+    var due = dueCards(now).length;
+    $("chips").innerHTML =
+      '<span class="chip">À réviser <b>' + due + '</b></span>' +
+      '<span class="chip">Nouveaux restants <b>' + counts.new + '</b></span>' +
+      '<span class="chip">Maîtrisés <b>' + counts.master + '</b>/46</span>' +
+      '<span class="chip">Session <b>' + session.ok + ' ✅</b> · <b>' + session.ko + ' ❌</b></span>';
+    var bar = $("bar");
+    bar.children[0].style.width = (counts.master / 46 * 100) + "%";
+    bar.children[1].style.width = (counts.review / 46 * 100) + "%";
+    bar.children[2].style.width = (counts.learn / 46 * 100) + "%";
+  }
+
+  function renderGrid() {
+    var now = Date.now();
+    var html = "";
+    KANA.forEach(function (k) {
+      var c = state.cards[k[0]];
+      var lvl = levelOf(c);
+      var title = k[0] + " → " + k[1] + (c ? " · prochaine révision le " + fmtDate(c.due) + " · " + c.ok + " ✅ / " + c.ko + " ❌" : " · pas encore vu");
+      html += '<div class="cell ' + lvl + (c && c.due <= now ? " due" : "") + '" title="' + title + '"><span class="kana">' + k[0] + '</span><small>' + k[1] + '</small></div>';
+    });
+    $("grid46").innerHTML = html;
+  }
+
+  function renderQuestion() {
+    var q = $("question");
+    var kb = $("keyboard");
+    if (!current) {
+      var nd = nextDue();
+      var fresh = unseen().length;
+      var msg = nd ? "Prochaine révision dans " + fmtDelay(nd - Date.now()) + " (le " + fmtDate(nd) + ")." : "Aucune carte en attente.";
+      if (fresh && newAllowance() === 0) msg += " Le quota de nouveaux katakana du jour est atteint.";
+      q.className = "card rest";
+      q.innerHTML = '<h2>Tout est à jour.</h2><p>' + msg + '</p>' +
+        '<div class="actions"><button class="btn" id="btn-ahead" type="button">Réviser en avance</button>' +
+        (fresh ? '<button class="btn secondary" id="btn-more-new" type="button">Ajouter un nouveau katakana</button>' : "") + '</div>';
+      $("btn-ahead").addEventListener("click", function () { startCard(pickNext(true)); });
+      if (fresh) $("btn-more-new").addEventListener("click", function () { state.newPerDay = Math.max(state.newPerDay, state.newToday + 1); startCard(pickNext(true)); });
+      kb.hidden = true;
+      return;
+    }
+    var info = BY_KANA[current.kana];
+    var r2k = state.dir === "r2k";
+    q.className = "card question";
+    q.innerHTML =
+      '<div class="eyebrow">' + (r2k ? "Touche le katakana pour" : "Touche le romaji pour") + '</div>' +
+      '<div class="prompt' + (r2k ? "" : " kana") + '">' + (r2k ? info.romaji : info.kana) + '</div>' +
+      '<div class="subtitle">' + current.kind + '</div>' +
+      '<div id="feedback"></div>';
+    kb.hidden = false;
+    $("kb-title").textContent = r2k ? "Clavier katakana · touches mélangées" : "Clavier romaji · touches mélangées";
+    renderKeys();
+  }
+
+  function renderKeys() {
+    var r2k = state.dir === "r2k";
+    var keys = $("keys");
+    keys.innerHTML = "";
+    shuffle(KANA).forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "key" + (r2k ? " kana" : " romaji");
+      b.textContent = r2k ? k[0] : k[1];
+      b.dataset.kana = k[0];
+      b.setAttribute("aria-label", r2k ? "katakana " + k[1] : "romaji " + k[1]);
+      b.addEventListener("click", onKey);
+      keys.appendChild(b);
+    });
+  }
+
+  function onKey(ev) {
+    if (answered || !current) return;
+    answered = true;
+    var chosen = ev.currentTarget.dataset.kana;
+    var res = answer(current.kana, chosen);
+    var all = $("keys").children;
+    for (var i = 0; i < all.length; i++) {
+      var b = all[i];
+      b.disabled = true;
+      if (b.dataset.kana === current.kana) b.classList.add("ok");
+      else if (b.dataset.kana === chosen) b.classList.add("ko");
+    }
+    var info = BY_KANA[current.kana];
+    $("feedback").className = "feedback";
+    $("feedback").innerHTML =
+      '<h2>' + (res.ok ? "Bien joué !" : "On le remet en révision.") + '</h2>' +
+      '<div class="pair"><span class="kana">' + info.kana + '</span><span class="arrow">→</span><span>' + info.romaji + '</span></div>' +
+      '<p>' + info.mnemo + '</p>' +
+      '<p><b>Quotidien :</b> <span class="kana">' + info.daily + '</span></p>' +
+      '<p><b>Numérique :</b> <span class="kana">' + info.digital + '</span></p>' +
+      '<p class="next">À revoir dans ' + res.label + '.</p>' +
+      '<button class="btn" id="btn-next" type="button">Continuer</button>';
+    $("btn-next").addEventListener("click", function () { startCard(pickNext(false)); });
+    $("btn-next").focus({ preventScroll: true });
+    renderHead();
+    renderGrid();
+    $("question").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  function startCard(next) {
+    current = next;
+    answered = false;
+    renderHead();
+    renderQuestion();
+    renderGrid();
+  }
+
+  /* ---------- Réglages, export / import, remise à zéro ---------- */
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast.h);
+    toast.h = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+  $("opt-dir").value = state.dir;
+  $("opt-new").value = String(state.newPerDay);
+  $("opt-dir").addEventListener("change", function () {
+    state.dir = this.value; state.updatedAt = Date.now(); saveLocal(); pushRemote();
+    if (current && !answered) renderQuestion();
+  });
+  $("opt-new").addEventListener("change", function () {
+    state.newPerDay = parseInt(this.value, 10); state.updatedAt = Date.now(); saveLocal(); pushRemote();
+    if (!current) startCard(pickNext(false));
+  });
+  $("btn-export").addEventListener("click", function () {
+    var io = $("io");
+    io.hidden = false;
+    io.value = JSON.stringify(state);
+    io.focus(); io.select();
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (e) {}
+    if (navigator.clipboard) navigator.clipboard.writeText(io.value).then(function () { toast("Sauvegarde copiée dans le presse-papiers."); }, function () { toast(copied ? "Sauvegarde copiée." : "Copiez le texte ci-dessous."); });
+    else toast(copied ? "Sauvegarde copiée." : "Copiez le texte ci-dessous.");
+  });
+  $("btn-import").addEventListener("click", function () {
+    var io = $("io");
+    if (io.hidden) { io.hidden = false; io.value = ""; io.focus(); toast("Collez une sauvegarde puis appuyez de nouveau sur Importer."); return; }
+    try {
+      var s = JSON.parse(io.value);
+      if (!s || typeof s !== "object" || !s.cards) throw new Error("format");
+      state = Object.assign(emptyState(), s);
+      state.updatedAt = Date.now();
+      saveLocal(); pushRemote();
+      io.hidden = true;
+      $("opt-dir").value = state.dir; $("opt-new").value = String(state.newPerDay);
+      startCard(pickNext(false));
+      toast("Progression importée.");
+    } catch (e) { toast("Sauvegarde illisible : vérifiez le texte collé."); }
+  });
+  $("btn-reset").addEventListener("click", function () {
+    if (!confirm("Effacer toute la progression des 46 katakana ?")) return;
+    var keep = { dir: state.dir, newPerDay: state.newPerDay };
+    state = Object.assign(emptyState(), keep);
+    state.updatedAt = Date.now();
+    session = { ok: 0, ko: 0 };
+    saveLocal(); pushRemote();
+    startCard(pickNext(false));
+    toast("Progression remise à zéro.");
+  });
+
+  /* ---------- Synchronisation entre appareils (facultative) ---------- */
+  var remoteDoc = null;
+  var pushTimer = null;
+  function pushRemote() {
+    if (!remoteDoc) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      remoteDoc.set(JSON.parse(JSON.stringify(state))).catch(function () { $("sync").textContent = "synchronisation en attente"; });
+    }, 300);
+  }
+  function adoptRemote(snap) {
+    if (!snap.exists) { pushRemote(); return; }
+    var d = snap.data();
+    if (!d || !d.cards || snap.metadata.hasPendingWrites) return;
+    if ((d.updatedAt || 0) > (state.updatedAt || 0)) {
+      state = Object.assign(emptyState(), JSON.parse(JSON.stringify(d)));
+      saveLocal();
+      $("opt-dir").value = state.dir; $("opt-new").value = String(state.newPerDay);
+      if (!current || answered) startCard(pickNext(false)); else { renderHead(); renderGrid(); }
+    } else if ((d.updatedAt || 0) < (state.updatedAt || 0)) {
+      pushRemote();
+    }
+  }
+  if (window.claude && typeof window.claude.use === "function") {
+    window.claude.use("db").then(function (db) {
+      if (!db) return;
+      remoteDoc = db.doc("katakana/progress");
+      remoteDoc.onSnapshot(function (snap) {
+        $("sync").textContent = "synchronisé entre appareils";
+        $("sync").classList.add("on");
+        adoptRemote(snap);
+      }, function () { remoteDoc = null; $("sync").textContent = "sauvegarde locale"; $("sync").classList.remove("on"); });
+    }).catch(function () {});
+  }
+
+  /* ---------- Démarrage ---------- */
+  startCard(pickNext(false));
+  setInterval(function () {
+    // Une carte peut devenir due pendant l'attente : réveiller l'écran de repos.
+    if (!current) { var n = pickNext(false); if (n) startCard(n); }
+    else renderHead();
+  }, 30000);
+})();
+</script>
+</body>
+</html>
