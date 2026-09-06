@@ -10,7 +10,7 @@ par répétition espacée, reconstruite d'après le site `katakana-marc-srs`.
 - Après chaque réponse, un encart donne la correction : kana → romaji, mnémo visuel, un mot du
   quotidien, un mot du numérique, et le délai avant la prochaine révision.
 - Intervalles SRS : 10 min → 1 h → 1 j → 3 j → 7 j → 14 j → 30 j. Une erreur remet la carte à 10 minutes.
-- Les cartes dues passent d'abord, puis les nouveaux katakana (quota quotidien réglable), dans l'ordre du gojūon.
+- Les cartes dues passent d'abord, puis les nouveaux katakana (quota quotidien réglable). Le katakana à deviner est tiré au hasard parmi les candidats, sans répéter le précédent.
 - La grille « Progression » montre le niveau de chaque katakana (pas encore vu, en apprentissage,
   en révision, maîtrisé) et signale ceux à réviser maintenant.
 

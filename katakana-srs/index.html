@@ -435,17 +435,22 @@ body {
     return best;
   }
 
+  var lastKana = null;
+  function pickRandom(list) {
+    // Tirage au hasard, en évitant de retomber sur le katakana qui vient d'être montré.
+    var pool = list.length > 1 ? list.filter(function (k) { return k[0] !== lastKana; }) : list;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   function pickNext(forceAhead) {
     var now = Date.now();
     var due = dueCards(now);
-    if (due.length) return { kana: due[0][0], kind: "Révision SRS" };
+    if (due.length) return { kana: pickRandom(due)[0], kind: "Révision SRS" };
     var fresh = unseen();
-    if (fresh.length && newAllowance() > 0) return { kana: fresh[0][0], kind: "Nouveau katakana" };
+    if (fresh.length && newAllowance() > 0) return { kana: pickRandom(fresh)[0], kind: "Nouveau katakana" };
     if (forceAhead) {
-      var soon = KANA.filter(function (k) { return state.cards[k[0]]; })
-        .sort(function (a, b) { return state.cards[a[0]].due - state.cards[b[0]].due; });
-      if (soon.length) return { kana: soon[0][0], kind: "Révision anticipée" };
-      if (fresh.length) return { kana: fresh[0][0], kind: "Nouveau katakana" };
+      var seen = KANA.filter(function (k) { return state.cards[k[0]]; });
+      if (seen.length) return { kana: pickRandom(seen)[0], kind: "Révision anticipée" };
+      if (fresh.length) return { kana: pickRandom(fresh)[0], kind: "Nouveau katakana" };
     }
     return null;
   }
@@ -595,6 +600,7 @@ body {
 
   function startCard(next) {
     current = next;
+    if (next) lastKana = next.kana;
     answered = false;
     renderHead();
     renderQuestion();
