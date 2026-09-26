@@ -1,0 +1,11 @@
+{
+  "name": "schwarzschild-explain-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node explain-orbit.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.128.0"
+  }
+}

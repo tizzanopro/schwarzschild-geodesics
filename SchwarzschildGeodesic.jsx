@@ -1,5 +1,48 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw } from 'lucide-react';
+import { Play, Pause, RotateCcw, Sparkles } from 'lucide-react';
+
+// Endpoint du serveur d'explication (voir server/explain-orbit.mjs)
+const EXPLAIN_API_URL = 'http://localhost:8787/api/explain-orbit';
+
+// Résume une trajectoire pour l'envoyer à Claude (valeurs arrondies)
+const summarizeTrajectory = (traj, rs) => {
+  const { points } = traj;
+  const round = (x, d = 3) => Number(x.toFixed(d));
+  const rValues = points.map(p => p.r);
+  const phiTotal = points[points.length - 1].phi;
+
+  // Périastres : minima locaux de r
+  const periapsisPhis = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    if (points[i].r < points[i - 1].r && points[i].r <= points[i + 1].r) {
+      periapsisPhis.push(points[i].phi);
+    }
+  }
+  let precessionPerOrbit = null;
+  if (periapsisPhis.length >= 2) {
+    const span = periapsisPhis[periapsisPhis.length - 1] - periapsisPhis[0];
+    precessionPerOrbit = round(span / (periapsisPhis.length - 1) - 2 * Math.PI, 4);
+  }
+
+  const lastR = rValues[rValues.length - 1];
+  const outcome = traj.stopReason === 'steps' ? 'pas_epuises'
+    : lastR < 2 * rs ? 'capturee' : 'echappee';
+
+  return {
+    E: traj.E,
+    L: traj.L,
+    r0: traj.r0,
+    steps: traj.steps,
+    nPoints: points.length,
+    rMin: round(Math.min(...rValues)),
+    rMax: round(Math.max(...rValues)),
+    phiTotal: round(phiTotal),
+    revolutions: round(phiTotal / (2 * Math.PI), 2),
+    precessionPerOrbit,
+    periapsisCount: periapsisPhis.length,
+    outcome,
+  };
+};
 
 const SchwarzschildGeodesic = () => {
   const canvasRef = useRef(null);
@@ -9,6 +52,10 @@ const SchwarzschildGeodesic = () => {
   const [r0, setR0] = useState(8);
   const [maxSteps, setMaxSteps] = useState(3000);
   const [trajectories, setTrajectories] = useState([]);
+  const [explanation, setExplanation] = useState('');
+  const [explainError, setExplainError] = useState('');
+  const [isExplaining, setIsExplaining] = useState(false);
+  const explainAbortRef = useRef(null);
 
   // Constantes
   const M = 1;
@@ -31,6 +78,7 @@ const SchwarzschildGeodesic = () => {
   // Calcule une trajectoire avec RK4 en utilisant u = 1/r
   const calculateTrajectory = (E, L, r_init, steps) => {
     const points = [];
+    let stopReason = 'steps';
     let u = 1 / r_init;
     let phi = 0;
     const dphi = 0.01;
@@ -39,7 +87,7 @@ const SchwarzschildGeodesic = () => {
     const du2_init = duDphiSquared(u, E, L);
     if (du2_init === null || du2_init < 0) {
       console.log("Conditions initiales invalides");
-      return points;
+      return { points, stopReason: 'invalid' };
     }
     
     // On commence en s'approchant (r diminue, donc u augmente)
@@ -48,7 +96,10 @@ const SchwarzschildGeodesic = () => {
     for (let i = 0; i < steps; i++) {
       const r = 1 / u;
       
-      if (r < rs * 1.05 || r > 50 || isNaN(r) || isNaN(v)) break;
+      if (r < rs * 1.05 || r > 50 || isNaN(r) || isNaN(v)) {
+        stopReason = 'boundary';
+        break;
+      }
       
       points.push({ r, phi });
       
@@ -72,7 +123,7 @@ const SchwarzschildGeodesic = () => {
     }
 
     console.log("Trajectoire:", points.length, "points");
-    return points;
+    return { points, stopReason };
   };
 
   // Convertit coordonnées polaires en cartésiennes
@@ -178,15 +229,70 @@ const SchwarzschildGeodesic = () => {
     ctx.fillText(`Points: ${trajectories.reduce((sum, t) => sum + t.points.length, 0)}`, 10, 125);
   };
 
+  const clearExplanation = () => {
+    explainAbortRef.current?.abort();
+    setExplanation('');
+    setExplainError('');
+    setIsExplaining(false);
+  };
+
   const reset = () => {
     setTrajectories([]);
     setIsRunning(false);
+    clearExplanation();
+  };
+
+  // Demande à Claude d'expliquer la dernière orbite tracée (réponse en streaming)
+  const explainOrbit = async () => {
+    const traj = trajectories[trajectories.length - 1];
+    if (!traj) return;
+
+    clearExplanation();
+    const controller = new AbortController();
+    explainAbortRef.current = controller;
+    setIsExplaining(true);
+
+    try {
+      const response = await fetch(EXPLAIN_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(summarizeTrajectory(traj, rs)),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) {
+        throw new Error(`Le serveur a répondu ${response.status}`);
+      }
+
+      // Flux NDJSON : une ligne JSON par événement
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line);
+          if (event.type === 'text') setExplanation(prev => prev + event.text);
+          else if (event.type === 'reset') setExplanation('');
+          else if (event.type === 'error') setExplainError(event.message);
+        }
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      setExplainError(`Impossible de joindre le serveur d'explication (${err.message}). Est-il démarré ?`);
+    } finally {
+      if (explainAbortRef.current === controller) setIsExplaining(false);
+    }
   };
 
   const addTrajectory = () => {
-    const points = calculateTrajectory(energy, angularMomentum, r0, maxSteps);
+    const { points, stopReason } = calculateTrajectory(energy, angularMomentum, r0, maxSteps);
     if (points.length > 0) {
-      setTrajectories(prev => [...prev, { points, E: energy, L: angularMomentum }]);
+      setTrajectories(prev => [...prev, { points, stopReason, E: energy, L: angularMomentum, r0, steps: maxSteps }]);
     } else {
       alert("Impossible de calculer cette trajectoire. Essayez d'augmenter E ou L.");
     }
@@ -339,7 +445,25 @@ const SchwarzschildGeodesic = () => {
             <RotateCcw size={20} />
             Réinitialiser
           </button>
+
+          <button
+            onClick={explainOrbit}
+            disabled={trajectories.length === 0 || isExplaining}
+            className="bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg flex items-center gap-2 transition"
+          >
+            <Sparkles size={20} />
+            {isExplaining ? 'Explication…' : 'Expliquer cette orbite'}
+          </button>
         </div>
+
+        {(explanation || explainError || isExplaining) && (
+          <div className="mt-4 text-gray-200 text-sm bg-gray-700 p-4 rounded">
+            <p className="font-semibold mb-2">Explication de la dernière orbite (Claude) :</p>
+            {explanation && <p className="whitespace-pre-wrap leading-relaxed">{explanation}</p>}
+            {isExplaining && !explanation && <p className="text-gray-400 italic">Claude réfléchit…</p>}
+            {explainError && <p className="text-red-400 mt-2">{explainError}</p>}
+          </div>
+        )}
 
         <div className="mt-4 text-gray-300 text-sm bg-gray-700 p-4 rounded">
           <p className="font-semibold mb-2">Configurations intéressantes:</p>
